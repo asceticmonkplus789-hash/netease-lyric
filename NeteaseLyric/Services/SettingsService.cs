@@ -7,22 +7,29 @@ namespace NeteaseLyric.Services;
 /// <summary>配置读写：启动时加载，改动后延时合并写入，退出时立即落盘。</summary>
 public sealed class SettingsService : IDisposable
 {
-    private static readonly string Folder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "NeteaseLyric");
-
-    private static readonly string FilePath = Path.Combine(Folder, "settings.json");
-
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         WriteIndented = true,
     };
 
+    private readonly string _folder;
+    private readonly string _filePath;
     private readonly DispatcherTimer _saveTimer;
     private bool _disposed;
 
+    /// <summary>使用默认目录 <c>%LOCALAPPDATA%\NeteaseLyric</c>。</summary>
     public SettingsService()
+        : this(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NeteaseLyric"))
     {
+    }
+
+    /// <summary>指定配置目录（测试用，避免碰用户真实配置）。</summary>
+    public SettingsService(string folder)
+    {
+        _folder = folder;
+        _filePath = Path.Combine(folder, "settings.json");
         Current = Load();
 
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -32,6 +39,8 @@ public sealed class SettingsService : IDisposable
             SaveNow();
         };
     }
+
+    public string FilePath => _filePath;
 
     public AppSettings Current { get; }
 
@@ -51,8 +60,8 @@ public sealed class SettingsService : IDisposable
     {
         try
         {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(Current, SerializerOptions));
+            Directory.CreateDirectory(_folder);
+            File.WriteAllText(_filePath, JsonSerializer.Serialize(Current, SerializerOptions));
         }
         catch (Exception ex)
         {
@@ -60,16 +69,16 @@ public sealed class SettingsService : IDisposable
         }
     }
 
-    private static AppSettings Load()
+    private AppSettings Load()
     {
         try
         {
-            if (!File.Exists(FilePath))
+            if (!File.Exists(_filePath))
             {
                 return new AppSettings();
             }
 
-            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_filePath)) ?? new AppSettings();
         }
         catch (Exception ex)
         {

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 必须与被测项目同 TFM，才能引用 WPF/WinRT 类型 -->
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>NeteaseLyric.Tests</RootNamespace>
+    <!-- xunit v3 + Microsoft.Testing.Platform：测试项目本身就是可执行文件，dotnet run 直接跑 -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NeteaseLyric\NeteaseLyric.csproj" />
+  </ItemGroup>
+
+</Project>

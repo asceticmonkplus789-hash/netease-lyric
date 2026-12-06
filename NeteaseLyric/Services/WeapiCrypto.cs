@@ -1,9 +1,7 @@
-using System.Globalization;
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-
 namespace NeteaseLyric.Services;
 
 /// <summary>
@@ -62,6 +60,15 @@ public static class WeapiCrypto
         var reversed = string.Concat(secretKey.Reverse());
         var message = new BigInteger(Encoding.UTF8.GetBytes(reversed), isUnsigned: true, isBigEndian: true);
         var encrypted = BigInteger.ModPow(message, Exponent, Modulus);
-        return encrypted.ToString("x", CultureInfo.InvariantCulture).PadLeft(256, '0');
+
+        // 注意：BigInteger.ToString("x") 在最高位为 1 时会补一个前导 0（二补码语义），
+        // 于是约一半的密文会变成 257 位。这里改为按字节输出，保证正好 256 位十六进制。
+        var bytes = encrypted.ToByteArray(isUnsigned: true, isBigEndian: true);
+        if (bytes.Length > 128)
+        {
+            bytes = bytes[^128..]; // 去掉可能的前导 0x00
+        }
+
+        return Convert.ToHexString(bytes).ToLowerInvariant().PadLeft(256, '0');
     }
 }

@@ -397,9 +397,7 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
             var document = LrcParser.Parse(result.Lrc);
 
             // LRC 里常有只有时间戳的空行（间奏），过滤掉让上一句继续显示
-            var lines = document.Lines
-                .Where(line => !string.IsNullOrWhiteSpace(line.Text))
-                .ToList();
+            var lines = LyricTimeline.RemoveBlankLines(document.Lines).ToList();
 
             if (lines.Count == 0)
             {
@@ -463,28 +461,7 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
         }
     }
 
-    private int IndexOf(TimeSpan position)
-    {
-        var low = 0;
-        var high = _lines.Count - 1;
-        var result = -1;
-
-        while (low <= high)
-        {
-            var mid = (low + high) / 2;
-            if (_lines[mid].Time <= position)
-            {
-                result = mid;
-                low = mid + 1;
-            }
-            else
-            {
-                high = mid - 1;
-            }
-        }
-
-        return result;
-    }
+    private int IndexOf(TimeSpan position) => LyricTimeline.FindIndex(_lines, position);
 
     private void ApplyIndex(int index)
     {
