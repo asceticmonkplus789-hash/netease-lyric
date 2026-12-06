@@ -1,0 +1,30 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    # 必须是 Windows：WPF + WinRT 投影在 Linux/macOS 上无法构建
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: 还原依赖
+        run: dotnet restore NeteaseLyric.sln
+
+      - name: 构建
+        run: dotnet build NeteaseLyric.sln -c Release --no-restore --nologo
+
+      - name: 单元测试
+        # 测试项目是 xunit v3 + Microsoft.Testing.Platform 的可执行项目，用 dotnet run 跑
+        run: dotnet run --project NeteaseLyric.Tests -c Release --no-build

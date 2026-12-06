@@ -1,5 +1,7 @@
 # 网易云桌面歌词（NeteaseLyric）
 
+[![build](https://github.com/asceticmonkplus789-hash/netease-lyric/actions/workflows/build.yml/badge.svg)](https://github.com/asceticmonkplus789-hash/netease-lyric/actions/workflows/build.yml)
+
 <img src="design/icon/png/icon-96.png" width="72" align="right" alt="应用图标">
 
 Windows 上的网易云音乐桌面歌词浮窗：WPF / .NET 8，读取系统媒体控件（SMTC）拿到正在播放的歌与实时进度，
@@ -36,6 +38,16 @@ dotnet build NeteaseLyric.sln -c Release
 
 或者跑 `发布.cmd`：构建 Release → 部署到 `%LOCALAPPDATA%\NeteaseLyric\app\` → 在桌面生成快捷方式，
 之后双击桌面图标即可启动。
+
+### 开发
+
+```powershell
+# 32 个单元测试（LRC 解析 / 时间轴查找 / 校准 / 设置读写 / weapi 加密），不需要联网和播放器
+dotnet run --project NeteaseLyric.Tests -c Debug
+```
+
+> 测试项目是 xunit v3 的可执行项目，**用 `dotnet run` 跑，不要用 `dotnet test`**。
+> 接续开发前请先读 [AGENTS.md](AGENTS.md)：里面有硬约束、验证方式和已知坑。
 
 > 目标框架是 `net8.0-windows10.0.19041.0`，因为只有带 Windows SDK 版本的 TFM 才能引用
 > `Windows.Media.Control`（SMTC）的 WinRT 投影。首次构建需要联网拉
