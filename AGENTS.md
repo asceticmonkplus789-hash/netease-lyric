@@ -82,18 +82,23 @@ dotnet .\NeteaseLyric\bin\Debug\net8.0-windows10.0.19041.0\NeteaseLyric.dll
 
 ## 任务队列
 
-待办都在 [Issues](https://github.com/asceticmonkplus789-hash/netease-lyric/issues)，当前是 #1–#5 这五条 UI/交互改进：
+待办都在 [Issues](https://github.com/asceticmonkplus789-hash/netease-lyric/issues)，当前七条：
 
-| # | 内容 |
-|---|---|
-| [#1](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/1) | 排版可配置：字体类型与字号自由选择 |
-| [#2](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/2) | 去掉歌名下方的「SMTC · 网易云」标识 |
-| [#3](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/3) | 窗口尺寸上限、缩放时显示尺寸、内容自适应 |
-| [#4](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/4) | 三个控制按键改成独立圆形按钮 |
-| [#5](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/5) | 位置锁定开关 |
+| # | 内容 | 类型 |
+|---|---|---|
+| [#1](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/1) | 排版可配置：字体类型与字号自由选择 | UI |
+| [#2](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/2) | 去掉歌名下方的「SMTC · 网易云」标识 | UI |
+| [#3](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/3) | 窗口尺寸上限、缩放时显示尺寸、内容自适应 | UI |
+| [#4](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/4) | 三个控制按键改成独立圆形按钮 | UI |
+| [#5](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/5) | 位置锁定开关 | UI |
+| [#6](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/6) | 长歌词换行显示，不再截断 | UI |
+| [#7](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/7) | Release 打包：打 tag 自动产出 zip | 工程 |
 
 每条都有验收标准与「已探明的坑」，开工前请完整读一遍。
-**#1 与 #3 强耦合**（字号自适应依赖缩放系数），建议 #3 先做或与之合并设计。
+
+**依赖关系**：#1 / #3 / #6 是一组（字号与换行都依赖「窗口缩放系数」这套布局模型），
+建议一起设计、按 #3 → #1 → #6 的顺序做。#2 / #4 / #5 互相独立，可以随便挑。
+#7 与代码改动无关，随时可做。
 
 ## 提交约定
 
