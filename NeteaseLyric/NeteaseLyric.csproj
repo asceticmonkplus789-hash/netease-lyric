@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- 19041 目标框架用于引用 Windows.Media.Control（SMTC）投影 -->
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace>NeteaseLyric</RootNamespace>
+    <AssemblyName>NeteaseLyric</AssemblyName>
+    <!-- exe / 任务栏 / 资源管理器里显示的图标（含 16~256 共 10 种尺寸） -->
+    <ApplicationIcon>Assets\neteaselyric.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 窗口图标：ico 打包成 WPF 资源，供 XAML 的 pack URI 引用 -->
+    <Resource Include="Assets\neteaselyric.ico" />
+    <!-- 256px PNG 留作界面使用 -->
+    <Resource Include="Assets\icon-256.png" />
+    <!-- 托盘图标：需要文件路径（LoadImage 直接读磁盘），因此复制到输出目录 -->
+    <Content Include="Assets\tray-light.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\tray-dark.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,15 @@
+# 构建产物
+bin/
+obj/
+publish/
+*.user
+*.suo
+.vs/
+
+# 运行产物
+*.log
+crash.log
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
