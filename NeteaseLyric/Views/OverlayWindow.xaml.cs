@@ -14,7 +14,12 @@ namespace NeteaseLyric.Views;
 public partial class OverlayWindow : Window
 {
     private const int WM_NCHITTEST = 0x0084;
+    private const int WM_SYSCOMMAND = 0x0112;
     private const int WM_HOTKEY = 0x0312;
+    private const int WM_SIZING = 0x0214;
+    private const int WM_EXITSIZEMOVE = 0x0232;
+    private const int SC_SIZE = 0xF000;
+    private const int SC_MOVE = 0xF010;
     private const int HTLEFT = 10, HTRIGHT = 11, HTTOP = 12, HTTOPLEFT = 13, HTTOPRIGHT = 14, HTBOTTOM = 15, HTBOTTOMLEFT = 16, HTBOTTOMRIGHT = 17;
 
     private const int MOD_ALT = 0x0001;
@@ -29,9 +34,11 @@ public partial class OverlayWindow : Window
     private const int HotkeyLater = 0x1002;
 
     private readonly DispatcherTimer _hideTimer;
+    private readonly DispatcherTimer _sizeBadgeTimer;
     private readonly OverlayViewModel _viewModel;
     private IntPtr _handle;
     private bool _controlsVisible = true;
+    private bool _resizing;
     private bool _exiting;
     private SettingsWindow? _settingsWindow;
 
@@ -40,14 +47,21 @@ public partial class OverlayWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
         InitializeComponent();
+        MinWidth = OverlayViewModel.MinimumWindowWidth;
+        MinHeight = OverlayViewModel.MinimumWindowHeight;
+        MaxWidth = OverlayViewModel.MaximumWindowWidth;
+        MaxHeight = OverlayViewModel.MaximumWindowHeight;
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
         _hideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(3000) };
         _hideTimer.Tick += (_, _) => HideControls();
+        _sizeBadgeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        _sizeBadgeTimer.Tick += (_, _) => HideSizeBadge();
 
         RestoreOrPositionWindow();
         ShowControls();
+        SizeChanged += OnWindowSizeChanged;
         Closing += OnClosing;
     }
 
@@ -61,6 +75,9 @@ public partial class OverlayWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _hideTimer.Stop();
+        _sizeBadgeTimer.Stop();
+        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         UnregisterHotKeys();
         base.OnClosed(e);
     }
@@ -109,7 +126,10 @@ public partial class OverlayWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        _viewModel.SaveWindowPlacement(Left, Top, ActualWidth, ActualHeight);
+        if (ActualWidth >= MinWidth && ActualHeight >= MinHeight)
+        {
+            _viewModel.SaveWindowPlacement(Left, Top, ActualWidth, ActualHeight);
+        }
 
         if (_exiting)
         {
@@ -190,6 +210,27 @@ public partial class OverlayWindow : Window
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (msg == WM_SYSCOMMAND && _viewModel.IsPositionLocked &&
+            (wParam.ToInt64() & 0xFFF0) is SC_SIZE or SC_MOVE)
+        {
+            handled = true;
+            return IntPtr.Zero;
+        }
+
+        if (msg == WM_SIZING && !_resizing && !_viewModel.IsPositionLocked)
+        {
+            _sizeBadgeTimer.Stop();
+            _resizing = true;
+            UpdateSizeBadge(ActualWidth, ActualHeight);
+            SizeBadge.Visibility = Visibility.Visible;
+        }
+
+        if (msg == WM_EXITSIZEMOVE && _resizing)
+        {
+            _resizing = false;
+            _sizeBadgeTimer.Start();
+        }
+
         if (msg == WM_HOTKEY)
         {
             switch (wParam.ToInt32())
@@ -205,7 +246,7 @@ public partial class OverlayWindow : Window
             }
         }
 
-        if (msg == WM_NCHITTEST)
+        if (msg == WM_NCHITTEST && !_viewModel.IsPositionLocked)
         {
             var x = unchecked((short)(long)lParam);
             var y = unchecked((short)((long)lParam >> 16));
@@ -228,6 +269,24 @@ public partial class OverlayWindow : Window
         }
 
         return IntPtr.Zero;
+    }
+
+    private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var size = e.NewSize;
+        _viewModel.UpdateViewport(size.Width, size.Height);
+        if (_resizing)
+        {
+            UpdateSizeBadge(size.Width, size.Height);
+        }
+    }
+
+    private void UpdateSizeBadge(double width, double height) => SizeBadgeText.Text = $"{width:F0} × {height:F0}";
+
+    private void HideSizeBadge()
+    {
+        _sizeBadgeTimer.Stop();
+        SizeBadge.Visibility = Visibility.Collapsed;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -264,7 +323,7 @@ public partial class OverlayWindow : Window
 
     private void RootPanel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Left)
+        if (e.ChangedButton == MouseButton.Left && !_viewModel.IsPositionLocked)
         {
             DragMove();
         }

@@ -69,7 +69,7 @@ public partial class App : Application
                 _window.OpenSettings();
             }
 
-            _tray = new TrayIcon(OnTrayCommand);
+            _tray = new TrayIcon(OnTrayCommand, () => _viewModel?.IsPositionLocked == true);
         }
         catch (Exception ex)
         {
@@ -96,6 +96,14 @@ public partial class App : Application
 
             case TrayIcon.TrayCommand.Settings:
                 _window?.OpenSettings();
+                break;
+
+            case TrayIcon.TrayCommand.TogglePositionLock:
+                if (_viewModel is { } viewModel)
+                {
+                    viewModel.IsPositionLocked = !viewModel.IsPositionLocked;
+                }
+
                 break;
 
             case TrayIcon.TrayCommand.NudgeEarlier:

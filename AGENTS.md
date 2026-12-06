@@ -27,7 +27,7 @@ Windows 桌面歌词浮窗：WPF / .NET 8，从系统媒体控件（SMTC）读�
 # 构建（Debug / Release 都行）
 dotnet build NeteaseLyric.sln -c Debug
 
-# 跑单元测试（32 个，纯逻辑，不需要联网、不需要播放器）
+# 跑单元测试（纯逻辑，不需要联网、不需要播放器）
 dotnet run --project NeteaseLyric.Tests -c Debug
 
 # 运行应用

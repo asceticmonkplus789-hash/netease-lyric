@@ -5,10 +5,7 @@
         Icon="/Assets/neteaselyric.ico"
         Width="{Binding WindowWidth, Mode=TwoWay}"
         Height="{Binding WindowHeight, Mode=TwoWay}"
-        MinWidth="440"
-        MinHeight="280"
         WindowStyle="None"
-        ResizeMode="CanResize"
         AllowsTransparency="True"
         Background="Transparent"
         Topmost="{Binding IsTopmost}"
@@ -17,32 +14,77 @@
         FontFamily="MiSans, Microsoft YaHei UI"
         PreviewKeyDown="Window_PreviewKeyDown">
     <Window.Resources>
-        <Style x:Key="ControlButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="26"/>
+        <Geometry x:Key="SkipGlyph">M 3,1 Q 0,0 0,3.4 L 0,20.6 Q 0,24 3,23 L 19,13.6 Q 21.7,12 19,10.4 Z M 22,1.8 Q 24,1.8 24,3.8 L 24,20.2 Q 24,22.2 22,22.2 Q 20,22.2 20,20.2 L 20,3.8 Q 20,1.8 22,1.8 Z</Geometry>
+        <Geometry x:Key="PlayGlyph">M 5,1 C 2.7,0 0,1.5 0,4.4 L 0,35.6 C 0,38.5 2.7,40 5,39 L 33.5,23.4 Q 39.5,20 33.5,16.6 Z</Geometry>
+        <GeometryGroup x:Key="PauseGlyph">
+            <RectangleGeometry Rect="0,0,11,40" RadiusX="2.5" RadiusY="2.5"/>
+            <RectangleGeometry Rect="22,0,11,40" RadiusX="2.5" RadiusY="2.5"/>
+        </GeometryGroup>
+
+        <Style x:Key="PlaybackIcon" TargetType="Path">
+            <Setter Property="Fill" Value="White"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style x:Key="PlayPauseIcon" TargetType="Path" BasedOn="{StaticResource PlaybackIcon}">
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Data" Value="{StaticResource PlayGlyph}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                    <Setter Property="Data" Value="{StaticResource PauseGlyph}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="PlaybackButton" TargetType="Button">
             <Setter Property="Width" Value="52"/>
-            <Setter Property="Height" Value="48"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border Background="Transparent">
+                            <ContentPresenter x:Name="Icon" Opacity="0.94" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#33FFFFFF"/>
+                                <Setter TargetName="Icon" Property="Opacity" Value="1"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#55FFFFFF"/>
+                                <Setter TargetName="Icon" Property="Opacity" Value="0.72"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="PlayButton" TargetType="Button" BasedOn="{StaticResource PlaybackButton}">
+            <Setter Property="Width" Value="68"/>
+            <Setter Property="Height" Value="52"/>
+            <Setter Property="Margin" Value="28,0"/>
+            <Setter Property="AutomationProperties.Name" Value="播放"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                    <Setter Property="AutomationProperties.Name" Value="暂停"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
+
+    <Window.Style>
+        <Style TargetType="Window">
+            <Setter Property="ResizeMode" Value="CanResize"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPositionLocked}" Value="True">
+                    <Setter Property="ResizeMode" Value="NoResize"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Style>
 
     <Border x:Name="RootPanel"
             Background="{Binding BackgroundBrush}"
@@ -57,12 +99,16 @@
                 <MenuItem Header="歌词延后 0.5 秒" Command="{Binding NudgeLaterCommand}"/>
                 <MenuItem Header="清除本曲偏移" Command="{Binding ResetOffsetCommand}"/>
                 <Separator/>
+                <MenuItem Header="锁定窗口位置和大小" IsCheckable="True" IsChecked="{Binding IsPositionLocked, Mode=TwoWay}"/>
                 <MenuItem Header="演示模式（本地示例歌词）" IsCheckable="True" IsChecked="{Binding IsDemoMode, Mode=TwoWay}"/>
                 <Separator/>
                 <MenuItem Header="退出" Click="ExitMenuItem_Click"/>
             </ContextMenu>
         </Border.ContextMenu>
         <Grid VerticalAlignment="Center">
+            <Grid.LayoutTransform>
+                <ScaleTransform ScaleX="{Binding LayoutScale}" ScaleY="{Binding LayoutScale}"/>
+            </Grid.LayoutTransform>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -110,41 +156,79 @@
                 </Grid>
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <TextBlock Text="{Binding SongTitle}"
-                               FontSize="20" FontWeight="Normal" Foreground="#AAAAAF"
-                               TextTrimming="CharacterEllipsis"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding SongTitle}" FontFamily="{Binding LyricsFontFamily}"
+                                   FontSize="{Binding TitleFontSize}" LineHeight="{Binding TitleLineHeight}"
+                                   LineStackingStrategy="BlockLineHeight" FontWeight="Bold" Foreground="#AAAAAF"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="PositionLockIndicator" Grid.Column="1" Text="🔒"
+                                   FontFamily="Segoe UI Symbol, Segoe UI Emoji" FontSize="14" Foreground="#CCCCD3"
+                                   LineHeight="15" LineStackingStrategy="BlockLineHeight" Margin="10,0,0,0"
+                                   AutomationProperties.Name="窗口位置和大小已锁定" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPositionLocked}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
                     <Grid Margin="0,2,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{Binding Artist}"
-                                   FontSize="20" FontWeight="Normal" Foreground="#AAAAAF"
+                        <TextBlock Grid.Column="0" Text="{Binding Artist}" FontFamily="{Binding LyricsFontFamily}"
+                                   FontSize="{Binding ArtistFontSize}" LineHeight="{Binding ArtistLineHeight}"
+                                   LineStackingStrategy="BlockLineHeight" FontWeight="Normal" Foreground="#AAAAAF"
                                    TextTrimming="CharacterEllipsis"/>
                         <TextBlock Grid.Column="1" Text="{Binding PositionText}"
-                                   FontSize="12" FontFamily="Consolas" Foreground="#8CAAAAAF" Margin="8,0,0,0"/>
+                                   FontSize="12" FontFamily="Consolas" Foreground="#8CAAAAAF" Margin="8,0,0,0"
+                                   LineHeight="15" LineStackingStrategy="BlockLineHeight"/>
                     </Grid>
-                    <TextBlock Text="{Binding StatusText}" FontSize="11" Foreground="#7AFFFFFF" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="PlaybackStatus" Text="{Binding StatusText}" FontSize="11" Foreground="#7AFFFFFF" Margin="0,3,0,0"
+                               LineHeight="15" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusText}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
             </Grid>
 
             <!-- 歌词：上一句 / 当前句 / 下一句 -->
-            <Grid Grid.Row="1" Height="112" Margin="0,10,0,0">
+            <Grid Grid.Row="1" Margin="0,10,0,0">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="28"/>
-                    <RowDefinition Height="52"/>
-                    <RowDefinition Height="28"/>
+                    <RowDefinition Height="{Binding SurroundingLyricLineHeight}"/>
+                    <RowDefinition Height="{Binding CurrentLyricHeight}"/>
+                    <RowDefinition Height="{Binding SurroundingLyricLineHeight}"/>
                 </Grid.RowDefinitions>
 
                 <TextBlock Grid.Row="0" Text="{Binding PrevLine}"
-                           FontSize="18" FontWeight="Normal" Foreground="#66F5F5F5"
+                           FontFamily="{Binding LyricsFontFamily}" FontSize="{Binding SurroundingLyricFontSize}"
+                           FontWeight="Normal" Foreground="#66F5F5F5"
                            HorizontalAlignment="Stretch" VerticalAlignment="Center"
                            TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
 
                 <TextBlock x:Name="CurrentLineText" Grid.Row="1" Text="{Binding CurrentLine}"
-                           FontSize="28" FontWeight="Medium" Foreground="#F5F5F5"
+                           FontFamily="{Binding LyricsFontFamily}" FontSize="{Binding LyricFontSize}"
+                           LineHeight="{Binding LyricLineHeight}" LineStackingStrategy="BlockLineHeight"
+                           MaxHeight="{Binding CurrentLyricHeight}" FontWeight="Medium" Foreground="#F5F5F5"
                            HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                           TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+                           TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="Wrap">
                     <TextBlock.Effect>
                         <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.7" Color="#000000"/>
                     </TextBlock.Effect>
@@ -154,7 +238,8 @@
                 </TextBlock>
 
                 <TextBlock Grid.Row="2" Text="{Binding NextLine}"
-                           FontSize="18" FontWeight="Normal" Foreground="#66F5F5F5"
+                           FontFamily="{Binding LyricsFontFamily}" FontSize="{Binding SurroundingLyricFontSize}"
+                           FontWeight="Normal" Foreground="#66F5F5F5"
                            HorizontalAlignment="Stretch" VerticalAlignment="Center"
                            TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
 
@@ -166,15 +251,25 @@
             </Grid>
 
             <!-- 控制栏：未交互时自动隐藏 -->
-            <Border x:Name="ControlBar" Grid.Row="2" HorizontalAlignment="Center" Margin="0,10,0,0"
-                    Background="#33FFFFFF" CornerRadius="12" Padding="4" Opacity="1">
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="⏮" Command="{Binding PreviousCommand}" Style="{StaticResource ControlButton}" FontFamily="Segoe UI Symbol"/>
-                    <Button Content="{Binding PlayPauseGlyph}" Command="{Binding TogglePlayPauseCommand}"
-                            Style="{StaticResource ControlButton}" FontFamily="Segoe UI Symbol"
-                            Width="60" Height="54" FontSize="30" Margin="14,0"/>
-                    <Button Content="⏭" Command="{Binding NextCommand}" Style="{StaticResource ControlButton}" FontFamily="Segoe UI Symbol"/>
-                </StackPanel>
+            <StackPanel x:Name="ControlBar" Grid.Row="2" HorizontalAlignment="Center" Margin="0,10,0,0" Orientation="Horizontal">
+                <Button Command="{Binding PreviousCommand}" Style="{StaticResource PlaybackButton}" AutomationProperties.Name="上一首">
+                    <Path Data="{StaticResource SkipGlyph}" Style="{StaticResource PlaybackIcon}" RenderTransformOrigin="0.5,0.5">
+                        <Path.RenderTransform>
+                            <ScaleTransform ScaleX="-1"/>
+                        </Path.RenderTransform>
+                    </Path>
+                </Button>
+                <Button Command="{Binding TogglePlayPauseCommand}" Style="{StaticResource PlayButton}">
+                    <Path Style="{StaticResource PlayPauseIcon}"/>
+                </Button>
+                <Button Command="{Binding NextCommand}" Style="{StaticResource PlaybackButton}" AutomationProperties.Name="下一首">
+                    <Path Data="{StaticResource SkipGlyph}" Style="{StaticResource PlaybackIcon}"/>
+                </Button>
+            </StackPanel>
+            <Border x:Name="SizeBadge" Grid.RowSpan="3" Visibility="Collapsed" IsHitTestVisible="False"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    CornerRadius="8" Padding="12,6" Background="#EA222227" BorderBrush="#55FFFFFF" BorderThickness="1">
+                <TextBlock x:Name="SizeBadgeText" FontFamily="Consolas" FontSize="16" Foreground="White"/>
             </Border>
         </Grid>
     </Border>

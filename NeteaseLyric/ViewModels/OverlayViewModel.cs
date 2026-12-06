@@ -1,5 +1,8 @@
 using System.IO;
+using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -18,8 +21,14 @@ namespace NeteaseLyric.ViewModels;
 /// </summary>
 public partial class OverlayViewModel : ObservableObject, IDisposable
 {
+    internal const double MinimumWindowWidth = 440;
+    internal const double MinimumWindowHeight = 280;
+    internal const double MaximumWindowWidth = 1200;
+    internal const double MaximumWindowHeight = 720;
+    private const double DefaultWindowWidth = 560;
+    private const double DefaultWindowHeight = 300;
+    private const string FallbackFontFamily = "Microsoft YaHei UI";
     private const string DemoStatus = "演示模式 · 本地示例歌词";
-    private const string SmtcStatus = "SMTC · 网易云";
     private const int NudgeStepMs = 500;
 
     private readonly IPlaybackProvider _smtcProvider;
@@ -35,8 +44,12 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
     private string? _currentSongId;
     private TimeSpan _lastPosition;
     private byte[]? _lastCoverBytes;
+    private BitmapSource? _blurredCover;
     private string? _baseStatus;
+    private string? _temporaryHint;
     private bool _disposed;
+    private double _viewportWidth;
+    private double _viewportHeight;
 
     [ObservableProperty] private int currentIndex = -1;
     [ObservableProperty] private string prevLine = string.Empty;
@@ -47,8 +60,7 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string artist = string.Empty;
     [ObservableProperty] private ImageSource? cover;
     [ObservableProperty] private bool isPlaying;
-    [ObservableProperty] private string playPauseGlyph = "▶";
-    [ObservableProperty] private string? statusText = "正在连接网易云…";
+    [ObservableProperty] private string? statusText;
     [ObservableProperty] private string positionText = string.Empty;
     [ObservableProperty] private string noticeText = "正在连接播放源…";
     [ObservableProperty] private bool isDemoMode;
@@ -56,13 +68,44 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private double backgroundOpacity;
     [ObservableProperty] private bool isTransparent;
+    [ObservableProperty] private bool useAlbumCoverBackground;
     [ObservableProperty] private bool isTopmost;
+    [ObservableProperty] private bool isPositionLocked;
     [ObservableProperty] private bool autoStart;
     [ObservableProperty] private Color backgroundColor;
-    [ObservableProperty] private SolidColorBrush backgroundBrush = new(Color.FromRgb(18, 18, 22));
+    [ObservableProperty] private Brush backgroundBrush = new SolidColorBrush(Color.FromRgb(18, 18, 22));
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LyricsFontFamily))]
+    private string fontFamilyName;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SurroundingLyricFontSize), nameof(SurroundingLyricLineHeight), nameof(LyricLineHeight), nameof(CurrentLyricHeight))]
+    private double lyricFontSize;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitleLineHeight), nameof(ArtistFontSize), nameof(ArtistLineHeight))]
+    private double titleFontSize;
+
+    [ObservableProperty] private double layoutScale = 1;
     [ObservableProperty] private double windowWidth;
     [ObservableProperty] private double windowHeight;
+
+    public IReadOnlyList<string> SystemFontNames { get; } = Fonts.SystemFontFamilies
+        .Select(font => font.Source)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+        .ToArray();
+
+    public FontFamily LyricsFontFamily => new($"{FontFamilyName}, {FallbackFontFamily}, Global User Interface");
+
+    public double SurroundingLyricFontSize => LyricFontSize * (18.0 / AppSettings.DefaultLyricFontSize);
+    public double SurroundingLyricLineHeight => LineHeight(SurroundingLyricFontSize) + 2;
+    public double LyricLineHeight => LineHeight(LyricFontSize);
+    public double CurrentLyricHeight => 2 * LyricLineHeight;
+    public double TitleLineHeight => LineHeight(TitleFontSize);
+    public double ArtistFontSize => TitleFontSize * 0.8;
+    public double ArtistLineHeight => LineHeight(ArtistFontSize);
 
     public double? WindowLeft { get; private set; }
 
@@ -104,11 +147,17 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
         var stored = settings.Current;
         backgroundOpacity = stored.BackgroundOpacity;
         isTransparent = stored.TransparentBackground;
+        useAlbumCoverBackground = stored.UseAlbumCoverBackground;
         isTopmost = stored.Topmost;
+        isPositionLocked = stored.PositionLocked;
         autoStart = StartupService.IsEnabled();
         backgroundColor = ParseColor(stored.BackgroundColor);
-        windowWidth = stored.WindowWidth ?? 560;
-        windowHeight = stored.WindowHeight ?? 300;
+        fontFamilyName = ResolveFontFamily(stored.FontFamilyName);
+        lyricFontSize = Math.Clamp(stored.LyricFontSize, AppSettings.MinimumLyricFontSize, AppSettings.MaximumLyricFontSize);
+        titleFontSize = Math.Clamp(stored.TitleFontSize, AppSettings.MinimumTitleFontSize, AppSettings.MaximumTitleFontSize);
+        windowWidth = Math.Clamp(stored.WindowWidth ?? DefaultWindowWidth, MinimumWindowWidth, MaximumWindowWidth);
+        windowHeight = Math.Clamp(stored.WindowHeight ?? DefaultWindowHeight, MinimumWindowHeight, MaximumWindowHeight);
+        UpdateViewport(windowWidth, windowHeight);
         WindowLeft = stored.WindowLeft;
         WindowTop = stored.WindowTop;
         globalOffsetText = FormatOffset(_calibration.GlobalOffsetMs);
@@ -127,19 +176,67 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
         _hintTimer.Tick += (_, _) =>
         {
             _hintTimer.Stop();
-            StatusText = _baseStatus ?? SmtcStatus;
+            _temporaryHint = null;
+            RefreshStatusText();
         };
 
         _provider.SnapshotChanged += OnSnapshotChanged;
         _provider.StatusChanged += OnStatusChanged;
 
-        _baseStatus = _provider.Status ?? SmtcStatus;
-        StatusText = _baseStatus;
+        OnStatusChanged(_provider, _provider.Status);
         LoadLyricsFor(_provider);
         _provider.Start();
     }
 
     partial void OnIsDemoModeChanged(bool value) => UseProvider(value ? _demoProvider : _smtcProvider);
+
+    partial void OnFontFamilyNameChanged(string value)
+    {
+        _settings.Current.FontFamilyName = value;
+        _settings.SaveSoon();
+    }
+
+    partial void OnLyricFontSizeChanged(double value)
+    {
+        _settings.Current.LyricFontSize = value;
+        _settings.SaveSoon();
+        RefreshLayoutScale();
+    }
+
+    partial void OnTitleFontSizeChanged(double value)
+    {
+        _settings.Current.TitleFontSize = value;
+        _settings.SaveSoon();
+        RefreshLayoutScale();
+    }
+
+    private string ResolveFontFamily(string? name) =>
+        SystemFontNames.FirstOrDefault(font => string.Equals(font, name, StringComparison.OrdinalIgnoreCase))
+        ?? SystemFontNames.FirstOrDefault(font => font == AppSettings.DefaultFontFamilyName)
+        ?? SystemFontNames.FirstOrDefault(font => font == FallbackFontFamily)
+        ?? SystemFonts.MessageFontFamily.Source;
+
+    private static double LineHeight(double fontSize) => Math.Ceiling(fontSize * 1.2);
+
+    internal void UpdateViewport(double width, double height)
+    {
+        _viewportWidth = width;
+        _viewportHeight = height;
+        RefreshLayoutScale();
+    }
+
+    private void RefreshLayoutScale()
+    {
+        // 对应 OverlayWindow 的外边距、头部、三行歌词和控制栏。固定预留两行，换句时上下行不跳动。
+        const double horizontalPadding = 36;
+        const double verticalPadding = 28;
+        const double controlsAndGapsHeight = 72;
+        var headerHeight = Math.Max(72, TitleLineHeight + Math.Max(ArtistLineHeight, 15) + 20);
+        var contentHeight = headerHeight + 2 * SurroundingLyricLineHeight + CurrentLyricHeight + controlsAndGapsHeight;
+        var widthScale = (_viewportWidth - horizontalPadding) / (DefaultWindowWidth - horizontalPadding);
+        var heightScale = (_viewportHeight - verticalPadding) / Math.Max(DefaultWindowHeight - verticalPadding, contentHeight);
+        LayoutScale = Math.Min(1.8, Math.Min(widthScale, heightScale));
+    }
 
     partial void OnBackgroundOpacityChanged(double value)
     {
@@ -153,6 +250,22 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
         RefreshBackground();
         _settings.Current.TransparentBackground = value;
         _settings.SaveSoon();
+    }
+
+    partial void OnUseAlbumCoverBackgroundChanged(bool value)
+    {
+        RefreshBackground();
+        _settings.Current.UseAlbumCoverBackground = value;
+        _settings.SaveSoon();
+    }
+
+    partial void OnCoverChanged(ImageSource? value)
+    {
+        _blurredCover = null;
+        if (UseAlbumCoverBackground && !IsTransparent)
+        {
+            RefreshBackground();
+        }
     }
 
     partial void OnBackgroundColorChanged(Color value)
@@ -169,6 +282,12 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
         CrashLog.Info(value ? "窗口层级：始终置顶" : "窗口层级：仅桌面（会被其他窗口遮挡）");
     }
 
+    partial void OnIsPositionLockedChanged(bool value)
+    {
+        _settings.Current.PositionLocked = value;
+        _settings.SaveSoon();
+    }
+
     partial void OnAutoStartChanged(bool value)
     {
         if (StartupService.SetEnabled(value))
@@ -178,15 +297,55 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>把颜色 + 不透明度合成为一个带 alpha 的画刷。</summary>
     private void RefreshBackground()
     {
+        if (!IsTransparent && UseAlbumCoverBackground && Cover is { } albumCover)
+        {
+            var bitmap = _blurredCover ??= BlurAlbumCover(albumCover);
+            var bounds = new Rect(0, 0, bitmap.PixelWidth, bitmap.PixelHeight);
+            var background = new DrawingGroup();
+            background.Children.Add(new ImageDrawing(bitmap, bounds));
+            background.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromArgb(140, 16, 16, 22)), null,
+                new RectangleGeometry(bounds)));
+
+            var albumBrush = new DrawingBrush(background)
+            {
+                Stretch = Stretch.UniformToFill,
+                Opacity = Math.Clamp(BackgroundOpacity, 0, 1),
+            };
+            albumBrush.Freeze();
+            BackgroundBrush = albumBrush;
+            return;
+        }
+
         // 透明模式下不能真的用 alpha=0：分层窗口的透明像素不参与命中测试，
         // 会导致整个面板拖不动。留 1/255 既看不出来，又能接住鼠标。
         var alpha = IsTransparent ? (byte)1 : (byte)Math.Clamp(BackgroundOpacity * 255, 0, 255);
         var brush = new SolidColorBrush(Color.FromArgb(alpha, BackgroundColor.R, BackgroundColor.G, BackgroundColor.B));
         brush.Freeze();
         BackgroundBrush = brush;
+    }
+
+    private static BitmapSource BlurAlbumCover(ImageSource source)
+    {
+        const int size = 144;
+        const int inset = 24;
+        var image = new Image
+        {
+            Source = source,
+            Stretch = Stretch.UniformToFill,
+            Effect = new BlurEffect { Radius = 22, KernelType = KernelType.Gaussian },
+        };
+        var area = new Size(size, size);
+        image.Measure(area);
+        image.Arrange(new Rect(area));
+
+        // 小图只渲染一次，并去掉模糊造成的半透明边缘。
+        var rendered = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+        rendered.Render(image);
+        var cropped = new CroppedBitmap(rendered, new Int32Rect(inset, inset, size - 2 * inset, size - 2 * inset));
+        cropped.Freeze();
+        return cropped;
     }
 
     private void Nudge(int deltaMs)
@@ -224,10 +383,18 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
 
     private void ShowHint(string text)
     {
-        StatusText = $"{_baseStatus ?? SmtcStatus} · {text}";
+        _temporaryHint = text;
+        RefreshStatusText();
         _hintTimer.Stop();
         _hintTimer.Start();
     }
+
+    private void RefreshStatusText() => StatusText = (_baseStatus, _temporaryHint) switch
+    {
+        (null, var hint) => hint,
+        (var status, null) => status,
+        (var status, var hint) => $"{status} · {hint}",
+    };
 
     private static string FormatOffset(int milliseconds) =>
         (milliseconds / 1000.0).ToString("+0.0;-0.0;0.0") + "s";
@@ -258,14 +425,12 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
         _provider.SnapshotChanged += OnSnapshotChanged;
         _provider.StatusChanged += OnStatusChanged;
 
-        _baseStatus = IsDemoMode ? DemoStatus : _provider.Status ?? SmtcStatus;
-        StatusText = _baseStatus;
+        OnStatusChanged(_provider, _provider.Status);
         SongTitle = string.Empty;
         Artist = string.Empty;
         Cover = null;
         _lastCoverBytes = null;
         IsPlaying = false;
-        PlayPauseGlyph = "▶";
         PositionText = string.Empty;
         _lastPosition = TimeSpan.Zero;
         CancelLyricLoad();
@@ -296,7 +461,6 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
         if (snapshot is null)
         {
             IsPlaying = false;
-            PlayPauseGlyph = "▶";
             PositionText = string.Empty;
             ApplyIndex(-1);
             return;
@@ -305,7 +469,6 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
         SongTitle = snapshot.Track.Title;
         Artist = snapshot.Track.Artist;
         IsPlaying = snapshot.IsPlaying;
-        PlayPauseGlyph = snapshot.IsPlaying ? "⏸" : "▶";
         PositionText = FormatPosition(snapshot);
         _lastPosition = snapshot.Position;
         UpdateCover(snapshot.Track.Cover);
@@ -453,12 +616,8 @@ public partial class OverlayViewModel : ObservableObject, IDisposable
 
     private void OnStatusChanged(object? sender, string? status)
     {
-        _baseStatus = IsDemoMode ? DemoStatus : status ?? SmtcStatus;
-
-        if (!_hintTimer.IsEnabled)
-        {
-            StatusText = _baseStatus;
-        }
+        _baseStatus = IsDemoMode ? DemoStatus : string.IsNullOrWhiteSpace(status) ? null : status;
+        RefreshStatusText();
     }
 
     private int IndexOf(TimeSpan position) => LyricTimeline.FindIndex(_lines, position);

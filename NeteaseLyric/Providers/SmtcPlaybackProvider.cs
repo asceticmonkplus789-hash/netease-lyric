@@ -136,7 +136,7 @@ public sealed class SmtcPlaybackProvider : IPlaybackProvider
 
             SetStatus(_timelineUsable
                 ? null
-                : "SMTC · 网易云 · 无实时时间轴（进度为估算，建议装 InfLink-rs）");
+                : "无实时时间轴（进度为估算，建议装 InfLink-rs）");
             _hadSnapshot = true;
             SnapshotChanged?.Invoke(this, new PlaybackSnapshot(
                 new TrackInfo(_title, _artist, null, _duration > TimeSpan.Zero ? _duration : null, _songId, _cover),

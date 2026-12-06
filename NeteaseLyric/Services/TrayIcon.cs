@@ -19,6 +19,7 @@ internal sealed class TrayIcon : IDisposable
         NudgeEarlier = 3,
         NudgeLater = 4,
         Exit = 5,
+        TogglePositionLock = 6,
     }
 
     private const int WM_TRAYICON = 0x0400 + 2001; // WM_APP + 1
@@ -33,6 +34,7 @@ internal sealed class TrayIcon : IDisposable
     private const int LR_LOADFROMFILE = 0x10;
     private const int SM_CXSMICON = 49;
     private const uint MF_STRING = 0;
+    private const uint MF_CHECKED = 0x8;
     private const uint MF_SEPARATOR = 0x800;
     private const uint TPM_RIGHTBUTTON = 0x0002;
     private const uint TPM_RETURNCMD = 0x0100;
@@ -41,6 +43,7 @@ internal sealed class TrayIcon : IDisposable
     private const int IDI_APPLICATION = 32512;
 
     private readonly Action<TrayCommand> _onCommand;
+    private readonly Func<bool> _isPositionLocked;
     private readonly HwndSource _source;
     private readonly IntPtr _windowHandle;
     private readonly IntPtr _iconHandle;
@@ -52,9 +55,10 @@ internal sealed class TrayIcon : IDisposable
     private NOTIFYICONDATA _data;
     private bool _disposed;
 
-    public TrayIcon(Action<TrayCommand> onCommand)
+    public TrayIcon(Action<TrayCommand> onCommand, Func<bool> isPositionLocked)
     {
         _onCommand = onCommand;
+        _isPositionLocked = isPositionLocked;
 
         var parameters = new HwndSourceParameters("NeteaseLyricTray")
         {
@@ -200,6 +204,7 @@ internal sealed class TrayIcon : IDisposable
         {
             AppendMenu(menu, MF_STRING, (uint)TrayCommand.ToggleWindow, "显示 / 隐藏歌词窗");
             AppendMenu(menu, MF_STRING, (uint)TrayCommand.Settings, "设置…");
+            AppendMenu(menu, _isPositionLocked() ? MF_CHECKED : MF_STRING, (uint)TrayCommand.TogglePositionLock, "锁定窗口位置和大小");
             AppendMenu(menu, MF_SEPARATOR, 0, string.Empty);
             AppendMenu(menu, MF_STRING, (uint)TrayCommand.NudgeEarlier, "歌词提前 0.5 秒");
             AppendMenu(menu, MF_STRING, (uint)TrayCommand.NudgeLater, "歌词延后 0.5 秒");

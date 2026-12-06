@@ -4,6 +4,7 @@
         Title="设置"
         Icon="/Assets/neteaselyric.ico"
         Width="330" SizeToContent="Height"
+        MaxHeight="{Binding Height, Source={x:Static SystemParameters.WorkArea}}"
         ResizeMode="NoResize"
         Topmost="True"
         ShowInTaskbar="False"
@@ -66,7 +67,8 @@
         </Style>
     </Window.Resources>
 
-    <StackPanel Margin="20">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="20">
         <TextBlock Text="背景颜色" FontSize="13" Foreground="#B3FFFFFF" Margin="0,0,0,10"/>
         <StackPanel Orientation="Horizontal">
             <Button Style="{StaticResource SwatchButton}" Background="#181216" Click="ColorSwatch_Click"/>
@@ -81,6 +83,9 @@
                   IsChecked="{Binding IsTransparent, Mode=TwoWay}"
                   Margin="0,18,0,0"
                   Foreground="White"/>
+        <CheckBox Content="使用模糊专辑封面作背景" Margin="0,8,0,0" Foreground="White"
+                  IsChecked="{Binding UseAlbumCoverBackground, Mode=TwoWay}"
+                  ToolTip="没有封面时使用背景颜色。透明背景开启时隐藏封面背景。"/>
 
         <TextBlock Text="背景不透明度" Style="{StaticResource SectionTitle}"/>
         <Slider Minimum="0.05" Maximum="1" Value="{Binding BackgroundOpacity, Mode=TwoWay}">
@@ -96,6 +101,19 @@
             </Slider.Style>
         </Slider>
 
+        <TextBlock Text="字体" Style="{StaticResource SectionTitle}"/>
+        <ComboBox ItemsSource="{Binding SystemFontNames}" SelectedItem="{Binding FontFamilyName, Mode=TwoWay}"
+                  AutomationProperties.Name="歌词、歌名与歌手字体" IsTextSearchEnabled="True" MaxDropDownHeight="240"/>
+
+        <TextBlock Text="{Binding LyricFontSize, StringFormat='歌词字号 · {0:0}'}" Style="{StaticResource SectionTitle}"/>
+        <Slider Minimum="16" Maximum="48" TickFrequency="1" IsSnapToTickEnabled="True"
+                Value="{Binding LyricFontSize, Mode=TwoWay}" AutomationProperties.Name="歌词字号"/>
+
+        <TextBlock Text="{Binding TitleFontSize, StringFormat='歌名字号 · {0:0}'}" Style="{StaticResource SectionTitle}"/>
+        <Slider Minimum="12" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True"
+                Value="{Binding TitleFontSize, Mode=TwoWay}" AutomationProperties.Name="歌名字号"
+                ToolTip="歌手字号随歌名字号等比调整。"/>
+
         <TextBlock Text="窗口层级" Style="{StaticResource SectionTitle}"/>
         <RadioButton x:Name="TopmostRadio" GroupName="Layer" Content="始终置顶（浮在所有窗口之上）"
                      Foreground="White" Checked="TopmostRadio_Checked"/>
@@ -103,6 +121,8 @@
                      Foreground="White" Margin="0,6,0,0" Checked="DesktopRadio_Checked"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
                    Text="「仅桌面」时窗口贴在桌面上，打开其他应用就会被盖住；点桌面即可重新看到。"/>
+        <CheckBox Content="锁定窗口位置和大小" Margin="0,10,0,0" Foreground="White"
+                  IsChecked="{Binding IsPositionLocked, Mode=TwoWay}"/>
 
         <TextBlock Text="启动" Style="{StaticResource SectionTitle}"/>
         <CheckBox Content="开机时自动启动（静默到托盘）"
@@ -128,5 +148,6 @@
                    Text="单曲微调：Ctrl+Alt+Shift+← 提前 / Ctrl+Alt+Shift+→ 延后（自动记住每首歌）"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
                    Text="窗口大小和位置由拖动决定，退出时自动保存。"/>
-    </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
 </Window>
