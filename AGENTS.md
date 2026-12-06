@@ -80,6 +80,21 @@ dotnet .\NeteaseLyric\bin\Debug\net8.0-windows10.0.19041.0\NeteaseLyric.dll
 - **MiSans 字重编号**：官网两个包的 usWeightClass 不同（217MB 包是 330/380/450，51MB 包才是 400/500）。
   代码按 400/500 写，换字体包会变粗细。
 
+## 任务队列
+
+待办都在 [Issues](https://github.com/asceticmonkplus789-hash/netease-lyric/issues)，当前是 #1–#5 这五条 UI/交互改进：
+
+| # | 内容 |
+|---|---|
+| [#1](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/1) | 排版可配置：字体类型与字号自由选择 |
+| [#2](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/2) | 去掉歌名下方的「SMTC · 网易云」标识 |
+| [#3](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/3) | 窗口尺寸上限、缩放时显示尺寸、内容自适应 |
+| [#4](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/4) | 三个控制按键改成独立圆形按钮 |
+| [#5](https://github.com/asceticmonkplus789-hash/netease-lyric/issues/5) | 位置锁定开关 |
+
+每条都有验收标准与「已探明的坑」，开工前请完整读一遍。
+**#1 与 #3 强耦合**（字号自适应依赖缩放系数），建议 #3 先做或与之合并设计。
+
 ## 提交约定
 
 - 提交信息用中文，首行概括改动范围（`fix: 托盘退出无效` / `feat: 逐字歌词`），正文写清动机与验证方式。
