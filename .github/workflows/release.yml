@@ -1,0 +1,69 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  package-and-release:
+    if: github.event.deleted == false
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 安装 .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: 打包 Windows x64 ZIP
+        id: package
+        shell: pwsh
+        run: |
+          $zip = ./.github/scripts/package-release.ps1 -Version $env:GITHUB_REF_NAME `
+            -PublishDirectory (Join-Path $env:RUNNER_TEMP 'netease-publish') `
+            -OutputDirectory (Join-Path $env:RUNNER_TEMP 'netease-release')
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      - name: 附加 ZIP 并发布 Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ZIP: ${{ steps.package.outputs.zip }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $zip = $env:RELEASE_ZIP
+          $assetName = Split-Path -Leaf $zip
+          $notes = '运行需要 Windows x64 与 .NET 8 Desktop Runtime。解压 ZIP 后双击 NeteaseLyric.exe。BetterNCM 和 InfLink-rs 为可选插件，用于提供完整的网易云实时播放时间轴和歌曲 ID。'
+
+          $existing = gh release view $tag --repo $env:GITHUB_REPOSITORY --json isDraft,assets 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --verify-tag --generate-notes --notes $notes
+            exit $LASTEXITCODE
+          }
+
+          # gh release create 在上传资产期间会暂存草稿。重跑时继续该草稿。
+          $release = $existing | ConvertFrom-Json
+          $asset = $release.assets | Where-Object { $_.name -ceq $assetName }
+          if ($asset -and $asset.state -ne 'uploaded') {
+            throw "Release 资产 $assetName 存在，但上传状态为 $($asset.state)"
+          }
+          if (-not $release.isDraft) {
+            if (-not $asset) { throw "已发布的 $tag 缺少 $assetName" }
+            exit 0
+          }
+          if (-not $asset) {
+            gh release upload $tag $zip --repo $env:GITHUB_REPOSITORY
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false
+          exit $LASTEXITCODE

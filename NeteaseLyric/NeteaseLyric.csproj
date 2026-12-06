@@ -26,9 +26,11 @@
     <!-- 托盘图标：需要文件路径（LoadImage 直接读磁盘），因此复制到输出目录 -->
     <Content Include="Assets\tray-light.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
     <Content Include="Assets\tray-dark.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
   </ItemGroup>
 
