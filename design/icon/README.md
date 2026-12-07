@@ -1,56 +1,32 @@
-# NeteaseLyric 图标
+# 应用图标与托盘资源
 
-![预览](preview.png)
+![应用图标与深浅色托盘预览](preview.png)
 
-## 概念
+应用图标用深色圆角面板和三条歌词线对应浮窗的三行结构。当前句使用红紫渐变，小尺寸按比例重新绘制，保持任务栏上的识别度。托盘使用相同的三行结构，分别提供适合深色和浅色任务栏的单色图案。
 
-图标就是这个插件的最小缩影：一个**深色玻璃面板**，上面是**三行歌词**。
-
-| 元素 | 出处 |
-|---|---|
-| 深色圆角方 | `OverlayWindow.xaml` 的 `AllowsTransparency` + 近黑背景，任务栏上不刺眼 |
-| 三行歌词 | 窗体的纵向结构：上一句、当前句、下一句 |
-| 细 / 粗 / 中 | 对应 15px / 25px Bold / 15px 的实际字号层级 |
-| 红 → 紫发光 | `#FF3B30 → #AF52DE`，直接取 XAML 里封面占位的渐变，中间那句即"正在唱的那句" |
-
-不放文字、不放音符：16px 下都活不下来。识别靠形状层级 + 那一抹红紫。
-
-## 规格
-
-- **形状**：超椭圆 `|x|^5 + |y|^5 = 1`（Windows 11 风格的圆角方），满幅无外留白。
-- **比例**：歌词块按 1.08 倍缩放，四周留 ≥13% 呼吸位。
-- **发光**：当前句自身纵向拉伸后高斯模糊，红在左、紫在右；另叠一层很宽的环境暖光。
-- **小尺寸重绘**：≤28px 时不缩放大图，而是单独渲染——三行一起加粗、提亮、缩小粗细差，
-  避免 16px 缩成三条灰糊。每个尺寸都从同一套参数按比例重新绘制。
-
-## 文件
+## 设计文件
 
 | 文件 | 用途 |
-|---|---|
-| `neteaselyric.ico` | 应用图标，含 16/20/24/32/40/48/64/96/128/256 十个尺寸 |
-| `neteaselyric.svg` | 可编辑矢量源（1024×1024，超椭圆路径 + 渐变 + 发光滤镜） |
-| `png/icon-*.png` | 16→1024 各尺寸 PNG |
-| `tray-mono-white-*.png` | 托盘图标（深色任务栏，纯白三行） |
-| `tray-mono-dark-*.png` | 托盘图标（浅色任务栏，深灰三行） |
-| `preview.png` | 上面这张设计稿 |
-| `build_icon.py` | 生成以上全部产物的脚本 |
+| --- | --- |
+| [neteaselyric.svg](neteaselyric.svg) | 可编辑矢量稿，使用超椭圆轮廓、渐变和发光滤镜 |
+| [neteaselyric.ico](neteaselyric.ico) | 多尺寸应用图标，含 16、20、24、32、40、48、64、96、128、256 像素帧 |
+| [png](png/) | 16 到 1024 像素的应用图标 PNG |
+| `tray-mono-white-*.png` | 深色任务栏用的白色图案 |
+| `tray-mono-dark-*.png` | 浅色任务栏用的深色图案 |
+| [build_icon.py](build_icon.py) | 生成矢量、应用图标、单色 PNG 和预览的脚本 |
 
-## 已接进项目
+## 程序使用的文件
 
-- `NeteaseLyric.csproj`：`<ApplicationIcon>` 写进 exe，`<Resource>` 供 WPF 引用；
-- `Views/SettingsWindow.xaml`：`Icon="/Assets/neteaselyric.ico"`，标题栏与 Alt+Tab 都用它；
-- 托盘图标尚未实现（见 README「还没做」），需要时直接用 `tray-mono-*`。
+| 资源 | 用途 |
+| --- | --- |
+| [Assets/neteaselyric.ico](../../NeteaseLyric/Assets/neteaselyric.ico) | 编入 exe，供浮窗和设置窗口加载 |
+| [Assets/tray-light.ico](../../NeteaseLyric/Assets/tray-light.ico) | 白色图案，用于深色任务栏 |
+| [Assets/tray-dark.ico](../../NeteaseLyric/Assets/tray-dark.ico) | 深色图案，用于浅色任务栏 |
 
-## 重新生成
+应用启动时读取系统任务栏主题，按上表从磁盘加载托盘图标。常规构建和 Release ZIP 都保留这两个文件。[项目资源配置](../../NeteaseLyric/NeteaseLyric.csproj) · [托盘实现](../../NeteaseLyric/Services/TrayIcon.cs)
 
-```powershell
-python build_icon.py
-```
+## 重新生成设计资源
 
-只依赖 Pillow。改配色改文件顶部的 `ACCENT_A/B/C`，改比例改 `bar_geometry()`，
-改整体大小改 `ZOOM`。
+安装 Pillow 后，在本目录运行 `python build_icon.py`。脚本将结果写入设计目录。更新程序资源时，再将所需应用图标同步到 `NeteaseLyric/Assets/`。托盘 ICO 需要将对应的单色 PNG 尺寸另行合成，同步后核对两种任务栏主题和发布 ZIP。
 
-## 版权
-
-这是本插件自己的图标，没有复刻网易云音乐的商标或 logo；红紫配色只是沿用本项目 UI
-里原本就有的封面占位渐变。
+图标为本项目原创，跟随仓库许可发布。[MIT 许可证](../../LICENSE)
