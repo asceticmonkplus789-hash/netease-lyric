@@ -14,6 +14,21 @@ NeteaseLyric 是一个 Windows 桌面歌词浮窗。它从 Windows 媒体会话�
 
 如果浮窗提示缺少实时进度或歌曲 ID，可参照使用指南配置 InfLink-rs，并检查网易云客户端版本与运行环境。[使用指南](docs/使用指南.md)
 
+### 用 Agent 快速安装
+
+如果你的 Agent 能在这台 Windows 电脑上执行命令，可以把以下提示直接发给它。
+
+```text
+请在这台 Windows x64 电脑上帮我安装并启动网易云桌面歌词。
+项目：https://github.com/asceticmonkplus789-hash/netease-lyric
+
+1. 阅读使用指南和最新 GitHub Release，检查本机是否安装了发行版要求的 x64 Desktop Runtime。如需安装，使用微软官方来源。
+2. 如果已有旧版，先退出旧进程并备份程序目录，保留 %LOCALAPPDATA%\NeteaseLyric 下的设置和歌词缓存。
+3. 下载 Release 的 Windows x64 ZIP，完整解压并启动 NeteaseLyric.exe。核对进程和托盘状态，再告诉我如何打开设置和用演示模式试用。
+```
+
+需要用 Agent 从源码构建或接续开发时，可先让它读仓库协作说明。[AGENTS.md](AGENTS.md)
+
 ## 主要功能
 
 - **逐行歌词与校准**。显示前一句、当前句和后一句，长句最多两行。可单独调整一首歌，也可设定全局歌词偏移。
